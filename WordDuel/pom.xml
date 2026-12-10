@@ -22,5 +22,6 @@
 
     <modules>
         <module>shared-events</module>
+        <module>match-service</module>
     </modules>
 </project>
