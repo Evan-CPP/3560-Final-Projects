@@ -24,5 +24,6 @@
         <module>shared-events</module>
         <module>match-service</module>
         <module>stats-service</module>
+        <module>terminal-client</module>
     </modules>
 </project>
