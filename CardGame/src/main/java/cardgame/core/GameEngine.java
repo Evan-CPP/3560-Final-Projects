@@ -9,7 +9,10 @@ import cardgame.event.EventBus;
 import cardgame.event.GameEvent;
 import cardgame.event.RelicListener;
 import cardgame.event.StatsTrackerListener;
+import cardgame.io.CommandType;
 import cardgame.io.ConsoleIO;
+import cardgame.io.InputParser;
+import cardgame.io.ParsedCommand;
 import cardgame.memento.GameMemento;
 import cardgame.memento.SaveManager;
 import cardgame.state.GameOverState;
@@ -26,6 +29,7 @@ public class GameEngine {
     public static final int DEFAULT_PLAYER_ENERGY = 3;
 
     private final ConsoleIO io;
+    private final InputParser inputParser;
     private final Random random;
     private final EncounterCatalog encounterCatalog;
     private final CardRegistry cardRegistry;
@@ -45,14 +49,23 @@ public class GameEngine {
     private boolean victory;
 
     public GameEngine(ConsoleIO io) {
-        this(io, new Random(), new EncounterCatalog());
+        this(io, new Random(), new EncounterCatalog(), new InputParser());
     }
 
     public GameEngine(ConsoleIO io, Random random) {
-        this(io, random, new EncounterCatalog());
+        this(io, random, new EncounterCatalog(), new InputParser());
     }
 
     public GameEngine(ConsoleIO io, Random random, EncounterCatalog encounterCatalog) {
+        this(io, random, encounterCatalog, new InputParser());
+    }
+
+    public GameEngine(
+            ConsoleIO io,
+            Random random,
+            EncounterCatalog encounterCatalog,
+            InputParser inputParser
+    ) {
         if (io == null) {
             throw new IllegalArgumentException("ConsoleIO must not be null.");
         }
@@ -62,7 +75,11 @@ public class GameEngine {
         if (encounterCatalog == null) {
             throw new IllegalArgumentException("EncounterCatalog must not be null.");
         }
+        if (inputParser == null) {
+            throw new IllegalArgumentException("InputParser must not be null.");
+        }
         this.io = io;
+        this.inputParser = inputParser;
         this.random = random;
         this.encounterCatalog = encounterCatalog;
         this.cardRegistry = new CardRegistry();
@@ -102,20 +119,47 @@ public class GameEngine {
     }
 
     /**
-     * Processes a single line of user input and immediately resolves any automatic follow-up states
-     * (such as EnemyTurnState or GameOverState).
+     * Parses raw text into a typed ParsedCommand, handles global commands centrally,
+     * delegates phase-specific commands to the active GameState, and drains automatic states.
      */
     public void processInput(String rawInput) {
         if (!running) {
             return;
         }
-        currentState.handleInput(this, rawInput);
+        ParsedCommand command = inputParser.parse(rawInput);
+
+        if (command.type() == CommandType.INVALID || command.type() == CommandType.UNKNOWN) {
+            io.println(command.errorMessage());
+            return;
+        }
+
+        if (command.isGlobal()) {
+            handleGlobalCommand(command);
+            drainAutomaticStates();
+            return;
+        }
+
+        currentState.handleCommand(this, command);
         drainAutomaticStates();
+    }
+
+    private void handleGlobalCommand(ParsedCommand command) {
+        switch (command.type()) {
+            case DECK -> printDeck();
+            case SAVE -> saveCheckpoint();
+            case LOAD -> loadCheckpoint();
+            case HELP -> printHelp();
+            case QUIT -> {
+                io.println("Exiting SpireLite. Thanks for playing!");
+                stop();
+            }
+            default -> throw new IllegalArgumentException("Unexpected non-global command: " + command.type());
+        }
     }
 
     private void drainAutomaticStates() {
         while (running && currentState != null && !currentState.requiresInput()) {
-            currentState.handleInput(this, "");
+            currentState.handleCommand(this, ParsedCommand.empty());
         }
     }
 
@@ -230,6 +274,10 @@ public class GameEngine {
 
     public ConsoleIO getIo() {
         return io;
+    }
+
+    public InputParser getInputParser() {
+        return inputParser;
     }
 
     public EncounterCatalog getEncounterCatalog() {

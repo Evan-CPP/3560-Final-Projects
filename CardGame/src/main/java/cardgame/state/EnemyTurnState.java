@@ -5,6 +5,7 @@ import cardgame.core.GameEngine;
 import cardgame.core.Player;
 import cardgame.event.GameEvent;
 import cardgame.io.ConsoleIO;
+import cardgame.io.ParsedCommand;
 
 public class EnemyTurnState implements GameState {
     public static final String STATE_NAME = "ENEMY_TURN";
@@ -21,11 +22,11 @@ public class EnemyTurnState implements GameState {
 
     @Override
     public void render(GameEngine engine) {
-        // Automatic state: enemy turn actions print during handleInput.
+        // Automatic state: enemy turn actions print during handleCommand.
     }
 
     @Override
-    public void handleInput(GameEngine engine, String rawInput) {
+    public void handleCommand(GameEngine engine, ParsedCommand command) {
         ConsoleIO io = engine.getIo();
         Player player = engine.getPlayer();
         Enemy enemy = engine.getCurrentEnemy();

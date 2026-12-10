@@ -1,6 +1,7 @@
 package cardgame.state;
 
 import cardgame.core.GameEngine;
+import cardgame.io.ParsedCommand;
 
 public interface GameState {
     String getStateName();
@@ -9,5 +10,5 @@ public interface GameState {
 
     void render(GameEngine engine);
 
-    void handleInput(GameEngine engine, String rawInput);
+    void handleCommand(GameEngine engine, ParsedCommand command);
 }

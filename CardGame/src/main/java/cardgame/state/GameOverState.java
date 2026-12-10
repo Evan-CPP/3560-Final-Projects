@@ -2,6 +2,7 @@ package cardgame.state;
 
 import cardgame.core.GameEngine;
 import cardgame.io.ConsoleIO;
+import cardgame.io.ParsedCommand;
 
 public class GameOverState implements GameState {
     public static final String STATE_NAME = "GAME_OVER";
@@ -32,7 +33,7 @@ public class GameOverState implements GameState {
     }
 
     @Override
-    public void handleInput(GameEngine engine, String rawInput) {
+    public void handleCommand(GameEngine engine, ParsedCommand command) {
         ConsoleIO io = engine.getIo();
         io.println();
         io.println("============================================================");

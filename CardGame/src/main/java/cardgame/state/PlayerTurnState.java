@@ -9,6 +9,7 @@ import cardgame.core.GameEngine;
 import cardgame.core.Player;
 import cardgame.core.StatusEffect;
 import cardgame.io.ConsoleIO;
+import cardgame.io.ParsedCommand;
 
 import java.util.List;
 
@@ -66,48 +67,20 @@ public class PlayerTurnState implements GameState {
     }
 
     @Override
-    public void handleInput(GameEngine engine, String rawInput) {
+    public void handleCommand(GameEngine engine, ParsedCommand command) {
         ConsoleIO io = engine.getIo();
-        String trimmed = (rawInput == null) ? "" : rawInput.trim();
-        if (trimmed.isEmpty()) {
-            io.println("Enter a command (type 'help' for options).");
-            return;
-        }
-
-        String[] parts = trimmed.split("\\s+");
-        String verb = parts[0].toLowerCase();
-
-        switch (verb) {
-            case "play" -> handlePlay(engine, parts);
-            case "end" -> handleEndTurn(engine);
-            case "undo" -> handleUndo(engine);
-            case "deck" -> engine.printDeck();
-            case "save" -> engine.saveCheckpoint();
-            case "load" -> engine.loadCheckpoint();
-            case "help" -> engine.printHelp();
-            case "quit" -> {
-                io.println("Exiting SpireLite. Thanks for playing!");
-                engine.stop();
-            }
-            default -> io.println("Unknown command: '" + verb + "'. Type 'help' to see valid commands.");
+        switch (command.type()) {
+            case PLAY -> handlePlay(engine, command.primaryIndex());
+            case END -> handleEndTurn(engine);
+            case UNDO -> handleUndo(engine);
+            case EMPTY -> io.println("Enter a command (type 'help' for options).");
+            default -> io.println("Command '" + command.rawVerb()
+                    + "' is not available during combat. Type 'help' to see valid commands.");
         }
     }
 
-    private void handlePlay(GameEngine engine, String[] parts) {
+    private void handlePlay(GameEngine engine, int cardNumber) {
         ConsoleIO io = engine.getIo();
-        if (parts.length < 2) {
-            io.println("Usage: play <card#>");
-            return;
-        }
-
-        int cardNumber;
-        try {
-            cardNumber = Integer.parseInt(parts[1]);
-        } catch (NumberFormatException e) {
-            io.println("Invalid card number: '" + parts[1] + "'. Usage: play <card#>");
-            return;
-        }
-
         try {
             PlayCardCommand command = new PlayCardCommand(
                     engine.getPlayer(),
