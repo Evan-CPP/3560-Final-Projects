@@ -1,0 +1,34 @@
+# AI-Assisted Development Prompts Log
+
+*As summarized by Gemini (Used Gemini Neon on High thinking level)
+
+This document records the iterative prompts, architectural constraints, and verification checkpoints used to design, build, test, and refactor **SpireLite (Part 1 — Monolith)**.
+
+---
+
+## Phase 0 — Architecture Blueprint & Roadmap
+* **Prompt Summary:** Supplied the `CS_2026_Final.docx` assignment requirements, chosen concept (*Slay the Spire*-lite terminal deck-builder), stack constraints (Java, Maven, JUnit, IntelliJ, pure console UI), deterministic testability requirement, and 8 target GoF design patterns (Prototype, Composite, Decorator, Command, State, Strategy, Observer, Memento). Requested a project structure, documentation summary, and iterative GitHub commit plan **before** writing code.
+* **Project Refinement Prompt:** Shared IntelliJ project layout and `pom.xml` (Java 25 + JUnit Jupiter `6.1.3`), requested smaller, more manageable commits (~4–7 main files per commit), shortened base package from `org.example.cardgame` to `cardgame.*`, and asked for GitHub Desktop commit messages and verification steps after every milestone.
+
+---
+
+## Phase 1 — Iterative Monolith Build (Commits 1–8 → `v1.0-pre-refactor`)
+
+| Commit | Prompt / Milestone | Key Architectural Output | Verification |
+| :--- | :--- | :--- | :--- |
+| **Commit 1** | Build configuration, Console I/O & base combatant | Added `maven-surefire-plugin` (`3.6.1`), `ConsoleIO`/`StandardConsoleIO`, `StatusEffect`, `Combatant`, `EnemyIntent`. | `mvn test`: 8/8 passing (`CombatantTest`). |
+| **Commit 2** | Enemy entity & Strategy AI behaviors | Implemented `EnemyAI` Strategy (`AggressiveAI`, `DefensiveAI`, `PatternCycleAI`) and `Enemy`. | `mvn test`: 17/17 passing. |
+| **Commit 3** | Player, DeckManager & Prototype card foundation | Added `Card`, `CardEffect`, `BaseCard`, `DeckManager` (with injectable `Random`), and `Player`. | `mvn test`: 29/29 passing. |
+| **Commit 4** | Composite effects & Prototype registry | Added `DealDamageEffect`, `GainBlockEffect`, `DrawCardEffect`, `ApplyVulnerableEffect`, `CompositeEffect`, and `CardRegistry`. | `mvn test`: 43/43 passing. |
+| **Commit 5** | Dynamic card upgrades (Decorator) | Added `CardDecorator`, `DamageBoostDecorator`, `BlockBoostDecorator`, and `CostReductionDecorator` with deep `copy()` support. | `mvn test`: 50/50 passing. |
+| **Commit 6** | EventBus, Relics & Telemetry (Observer) | Added `EventBus`, `GameEvent`, `GameEventType`, `CombatLogListener`, `RelicListener`, and `StatsTrackerListener`. | `mvn test`: 62/62 passing. |
+| **Commit 7** | Checkpoints & Turn Actions (Memento + Command) | Added immutable `GameMemento`, `SaveManager`, `PlayCardCommand` (with exact turn-scoped undo), `EndTurnCommand`, and `CommandHistory`. | `mvn test`: 76/76 passing. |
+| **Commit 8** | Game lifecycle, Engine, `Main` & Acceptance tests | Added `GameState` implementations, `GameEngine`, `Main`, `GameStateTest`, `FullRunAcceptanceTest`, and `SaveLoadUndoAcceptanceTest`. Tagged `v1.0-pre-refactor`. | `mvn test`: 88/88 passing + manual live playtest in IntelliJ. |
+
+---
+
+## Phase 2 — Deliberate Refactoring Pass (Commits 9–11 → `v2.0-refactored`)
+* **Prompt Summary:** After verifying the playable v1 monolith, requested a concrete refactoring plan targeting real code smells without altering external game behavior or breaking existing tests. Approved a 3-commit refactoring sequence:
+  * **Commit 9:** Extracted `DamageCalculator` (eliminating duplicated 1.5x Vulnerable combat math in `DealDamageEffect` and `Enemy`) and `EncounterCatalog` (decoupling monster/AI definitions from `GameEngine`). Verified `mvn test`: 98/98 passing.
+  * **Commit 10:** Extracted `CommandType`, `ParsedCommand`, and `InputParser`; updated `GameState` to receive typed commands and centralized shared global commands (`deck`, `save`, `load`, `help`, `quit`) inside `GameEngine`. Verified `mvn test`: 104/104 passing.
+  * **Commit 11:** Extracted `ConsoleRenderer` to remove all terminal HUD/menu formatting from `GameEngine` and all four `GameState` classes. Tagged `v2.0-refactored`. Verified `mvn test`: 111/111 passing + live terminal smoke test.
