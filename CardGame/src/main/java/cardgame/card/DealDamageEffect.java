@@ -1,5 +1,6 @@
 package cardgame.card;
 
+import cardgame.core.DamageCalculator;
 import cardgame.core.Enemy;
 import cardgame.core.Player;
 
@@ -22,8 +23,6 @@ public class DealDamageEffect implements CardEffect {
         if (target == null) {
             throw new IllegalArgumentException("Target enemy must not be null.");
         }
-        int rawDamage = Math.max(0, baseDamage + bonusDamage);
-        int finalDamage = target.isVulnerable() ? (int) (rawDamage * 1.5) : rawDamage;
-        target.takeDamage(finalDamage);
+        DamageCalculator.applyDamage(baseDamage, bonusDamage, target);
     }
 }

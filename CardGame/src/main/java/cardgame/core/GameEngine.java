@@ -1,8 +1,6 @@
 package cardgame.core;
 
-import cardgame.ai.AggressiveAI;
-import cardgame.ai.DefensiveAI;
-import cardgame.ai.PatternCycleAI;
+import cardgame.ai.EncounterCatalog;
 import cardgame.card.Card;
 import cardgame.card.CardRegistry;
 import cardgame.command.CommandHistory;
@@ -24,12 +22,12 @@ import java.util.List;
 import java.util.Random;
 
 public class GameEngine {
-    public static final int TOTAL_ENCOUNTERS = 3;
     public static final int DEFAULT_PLAYER_HP = 60;
     public static final int DEFAULT_PLAYER_ENERGY = 3;
 
     private final ConsoleIO io;
     private final Random random;
+    private final EncounterCatalog encounterCatalog;
     private final CardRegistry cardRegistry;
     private final EventBus eventBus;
     private final CombatLogListener combatLog;
@@ -47,18 +45,26 @@ public class GameEngine {
     private boolean victory;
 
     public GameEngine(ConsoleIO io) {
-        this(io, new Random());
+        this(io, new Random(), new EncounterCatalog());
     }
 
     public GameEngine(ConsoleIO io, Random random) {
+        this(io, random, new EncounterCatalog());
+    }
+
+    public GameEngine(ConsoleIO io, Random random, EncounterCatalog encounterCatalog) {
         if (io == null) {
             throw new IllegalArgumentException("ConsoleIO must not be null.");
         }
         if (random == null) {
             throw new IllegalArgumentException("Random must not be null.");
         }
+        if (encounterCatalog == null) {
+            throw new IllegalArgumentException("EncounterCatalog must not be null.");
+        }
         this.io = io;
         this.random = random;
+        this.encounterCatalog = encounterCatalog;
         this.cardRegistry = new CardRegistry();
         this.eventBus = new EventBus();
         this.combatLog = new CombatLogListener(io);
@@ -118,31 +124,18 @@ public class GameEngine {
         this.turnNumber = 1;
         this.rewardChoices = List.of();
         this.commandHistory.clearUndoStack();
-        this.currentEnemy = createEncounter(index);
+        this.currentEnemy = encounterCatalog.createEncounter(index);
         this.player.startEncounter();
         this.player.startTurn();
         this.currentState = new PlayerTurnState();
         this.running = true;
     }
 
-    private Enemy createEncounter(int index) {
-        return switch (index) {
-            case 0 -> new Enemy("Goblin Raider", 28, new AggressiveAI(6));
-            case 1 -> new Enemy("Iron Automaton", 38, new DefensiveAI(6, 7));
-            case 2 -> new Enemy("Ashen Drake", 50, new PatternCycleAI(List.of(
-                    EnemyIntent.attack(8),
-                    EnemyIntent.attackAndDefend(6, 6),
-                    EnemyIntent.attackAndDebuff(9, StatusEffect.VULNERABLE, 2)
-            )));
-            default -> throw new IllegalArgumentException("Invalid encounter index: " + index);
-        };
-    }
-
     public void onEnemyDefeated() {
         commandHistory.clearUndoStack();
         eventBus.publish(GameEvent.enemyDefeated(player, currentEnemy));
 
-        if (encounterIndex >= TOTAL_ENCOUNTERS - 1) {
+        if (encounterCatalog.isFinalEncounter(encounterIndex)) {
             this.victory = true;
             setState(new GameOverState(true));
         } else {
@@ -152,7 +145,7 @@ public class GameEngine {
     }
 
     public void advanceToNextEncounter() {
-        if (encounterIndex >= TOTAL_ENCOUNTERS - 1) {
+        if (encounterCatalog.isFinalEncounter(encounterIndex)) {
             this.victory = true;
             setState(new GameOverState(true));
         } else {
@@ -194,7 +187,7 @@ public class GameEngine {
         this.commandHistory.clearUndoStack();
 
         if (memento.hasEnemy()) {
-            this.currentEnemy = createEncounter(encounterIndex);
+            this.currentEnemy = encounterCatalog.createEncounter(encounterIndex);
             memento.restoreEnemy(this.currentEnemy);
         } else {
             this.currentEnemy = null;
@@ -239,6 +232,10 @@ public class GameEngine {
         return io;
     }
 
+    public EncounterCatalog getEncounterCatalog() {
+        return encounterCatalog;
+    }
+
     public CardRegistry getCardRegistry() {
         return cardRegistry;
     }
@@ -276,7 +273,7 @@ public class GameEngine {
     }
 
     public int getTotalEncounters() {
-        return TOTAL_ENCOUNTERS;
+        return encounterCatalog.getTotalEncounters();
     }
 
     public int getTurnNumber() {

@@ -64,9 +64,7 @@ public class Enemy extends Combatant {
         }
 
         if (currentIntent.damage() > 0) {
-            int rawDamage = currentIntent.damage();
-            int finalDamage = target.isVulnerable() ? (int) (rawDamage * 1.5) : rawDamage;
-            actualHpLost = target.takeDamage(finalDamage);
+            actualHpLost = DamageCalculator.applyDamage(currentIntent.damage(), target);
         }
 
         if (currentIntent.debuff() != null && currentIntent.debuffTurns() > 0) {
