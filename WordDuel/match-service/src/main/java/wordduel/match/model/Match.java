@@ -1,5 +1,7 @@
 package wordduel.match.model;
 
+import wordduel.match.state.MatchState;
+import wordduel.match.state.WaitingForOpponentState;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -22,6 +24,8 @@ public class Match {
     private int turnCount;
     private String winnerName;
     private String lastActionSummary;
+    private MatchState state = new WaitingForOpponentState();
+
 
     public Match(String id, Player player1, ScoringMode scoringMode, String initialSyllable) {
         this.id = id;
@@ -142,4 +146,21 @@ public class Match {
     public void setLastActionSummary(String lastActionSummary) {
         this.lastActionSummary = lastActionSummary;
     }
+
+    public void join(Player player2) {
+        state.handleJoin(this, player2);
+    }
+
+    public MatchState getState() {
+        return state;
+    }
+
+    public void setState(MatchState state) {
+        this.state = state;
+    }
+
+    public String getStatusName() {
+        return state.getStatusName();
+    }
+
 }
