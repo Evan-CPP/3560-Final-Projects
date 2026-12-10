@@ -1,0 +1,10 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: wordduel-rabbitmq
+    ports:
+      - "5672:5672"   # AMQP port: where our Java services send/receive messages
+      - "15672:15672" # Web Management UI: http://localhost:15672 (guest / guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
