@@ -4,7 +4,6 @@ import cardgame.core.Enemy;
 import cardgame.core.GameEngine;
 import cardgame.core.Player;
 import cardgame.event.GameEvent;
-import cardgame.io.ConsoleIO;
 import cardgame.io.ParsedCommand;
 
 public class EnemyTurnState implements GameState {
@@ -22,12 +21,11 @@ public class EnemyTurnState implements GameState {
 
     @Override
     public void render(GameEngine engine) {
-        // Automatic state: enemy turn actions print during handleCommand.
+        // Automatic state: enemy turn banner prints during handleCommand.
     }
 
     @Override
     public void handleCommand(GameEngine engine, ParsedCommand command) {
-        ConsoleIO io = engine.getIo();
         Player player = engine.getPlayer();
         Enemy enemy = engine.getCurrentEnemy();
 
@@ -37,15 +35,13 @@ public class EnemyTurnState implements GameState {
         }
 
         enemy.clearBlock();
-        io.println();
-        io.println("--- Enemy Turn: " + enemy.getName() + " ---");
-        io.println(enemy.getName() + " executes: " + enemy.getCurrentIntent().describe());
+        engine.getRenderer().renderEnemyTurnBanner(enemy);
 
         int hpLost = enemy.executeIntent(player);
         if (hpLost > 0) {
             engine.getEventBus().publish(GameEvent.damageDealt(enemy, player, hpLost));
         } else if (enemy.getCurrentIntent().damage() > 0) {
-            io.println(player.getName() + " blocked all incoming damage!");
+            engine.getRenderer().renderAllDamageBlocked(player);
         }
 
         enemy.tickStatuses();

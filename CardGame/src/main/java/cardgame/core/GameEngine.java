@@ -11,6 +11,7 @@ import cardgame.event.RelicListener;
 import cardgame.event.StatsTrackerListener;
 import cardgame.io.CommandType;
 import cardgame.io.ConsoleIO;
+import cardgame.io.ConsoleRenderer;
 import cardgame.io.InputParser;
 import cardgame.io.ParsedCommand;
 import cardgame.memento.GameMemento;
@@ -29,6 +30,7 @@ public class GameEngine {
     public static final int DEFAULT_PLAYER_ENERGY = 3;
 
     private final ConsoleIO io;
+    private final ConsoleRenderer renderer;
     private final InputParser inputParser;
     private final Random random;
     private final EncounterCatalog encounterCatalog;
@@ -49,15 +51,15 @@ public class GameEngine {
     private boolean victory;
 
     public GameEngine(ConsoleIO io) {
-        this(io, new Random(), new EncounterCatalog(), new InputParser());
+        this(io, new Random(), new EncounterCatalog(), new InputParser(), new ConsoleRenderer(io));
     }
 
     public GameEngine(ConsoleIO io, Random random) {
-        this(io, random, new EncounterCatalog(), new InputParser());
+        this(io, random, new EncounterCatalog(), new InputParser(), new ConsoleRenderer(io));
     }
 
     public GameEngine(ConsoleIO io, Random random, EncounterCatalog encounterCatalog) {
-        this(io, random, encounterCatalog, new InputParser());
+        this(io, random, encounterCatalog, new InputParser(), new ConsoleRenderer(io));
     }
 
     public GameEngine(
@@ -65,6 +67,16 @@ public class GameEngine {
             Random random,
             EncounterCatalog encounterCatalog,
             InputParser inputParser
+    ) {
+        this(io, random, encounterCatalog, inputParser, new ConsoleRenderer(io));
+    }
+
+    public GameEngine(
+            ConsoleIO io,
+            Random random,
+            EncounterCatalog encounterCatalog,
+            InputParser inputParser,
+            ConsoleRenderer renderer
     ) {
         if (io == null) {
             throw new IllegalArgumentException("ConsoleIO must not be null.");
@@ -78,7 +90,11 @@ public class GameEngine {
         if (inputParser == null) {
             throw new IllegalArgumentException("InputParser must not be null.");
         }
+        if (renderer == null) {
+            throw new IllegalArgumentException("ConsoleRenderer must not be null.");
+        }
         this.io = io;
+        this.renderer = renderer;
         this.inputParser = inputParser;
         this.random = random;
         this.encounterCatalog = encounterCatalog;
@@ -102,13 +118,12 @@ public class GameEngine {
     }
 
     public void run() {
-        io.println("=== Welcome to SpireLite (Terminal Deck-Builder) ===");
-        io.println("Relics active: Iron Charm (+3 Block on unblocked turn end), Blood Vial (+4 HP on victory)");
+        renderer.renderWelcome();
 
         drainAutomaticStates();
         while (running) {
             currentState.render(this);
-            io.print("> ");
+            renderer.renderPrompt();
             String line = io.readLine();
             if (line == null) {
                 stop();
@@ -129,7 +144,7 @@ public class GameEngine {
         ParsedCommand command = inputParser.parse(rawInput);
 
         if (command.type() == CommandType.INVALID || command.type() == CommandType.UNKNOWN) {
-            io.println(command.errorMessage());
+            renderer.renderMessage(command.errorMessage());
             return;
         }
 
@@ -150,7 +165,7 @@ public class GameEngine {
             case LOAD -> loadCheckpoint();
             case HELP -> printHelp();
             case QUIT -> {
-                io.println("Exiting SpireLite. Thanks for playing!");
+                renderer.renderMessage("Exiting SpireLite. Thanks for playing!");
                 stop();
             }
             default -> throw new IllegalArgumentException("Unexpected non-global command: " + command.type());
@@ -213,12 +228,12 @@ public class GameEngine {
                 statsTracker.snapshot()
         );
         saveManager.save(memento);
-        io.println("Saved checkpoint: " + label);
+        renderer.renderMessage("Saved checkpoint: " + label);
     }
 
     public boolean loadCheckpoint() {
         if (!saveManager.hasSave()) {
-            io.println("No saved checkpoint available to load.");
+            renderer.renderMessage("No saved checkpoint available to load.");
             return false;
         }
 
@@ -243,37 +258,24 @@ public class GameEngine {
             setState(new PlayerTurnState());
         }
 
-        io.println("Loaded checkpoint: " + memento.getLabel());
+        renderer.renderMessage("Loaded checkpoint: " + memento.getLabel());
         return true;
     }
 
     public void printDeck() {
-        List<Card> masterDeck = player.getDeckManager().getMasterDeck();
-        io.println();
-        io.println("--- Master Deck (" + masterDeck.size() + " cards) ---");
-        for (int i = 0; i < masterDeck.size(); i++) {
-            io.println("  " + (i + 1) + ". " + masterDeck.get(i).formatSummary());
-        }
+        renderer.renderDeck(player.getDeckManager().getMasterDeck());
     }
 
     public void printHelp() {
-        io.println();
-        io.println("--- SpireLite Commands ---");
-        io.println("  play <#>                            Play card # from your hand");
-        io.println("  end                                 End your turn and let the enemy act");
-        io.println("  undo                                Undo the last card played this turn");
-        io.println("  deck                                Inspect all cards in your master deck");
-        io.println("  save                                Save a checkpoint of the current state");
-        io.println("  load                                Restore the most recently saved checkpoint");
-        io.println("  pick <1-3>                          Draft a reward card between floors");
-        io.println("  upgrade <deck#> <damage|block|cost> Upgrade a master deck card between floors");
-        io.println("  skip                                Skip the reward between floors");
-        io.println("  help                                Show this help text");
-        io.println("  quit                                Exit the game");
+        renderer.renderHelp();
     }
 
     public ConsoleIO getIo() {
         return io;
+    }
+
+    public ConsoleRenderer getRenderer() {
+        return renderer;
     }
 
     public InputParser getInputParser() {

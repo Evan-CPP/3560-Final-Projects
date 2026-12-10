@@ -5,7 +5,6 @@ import cardgame.card.Card;
 import cardgame.card.CostReductionDecorator;
 import cardgame.card.DamageBoostDecorator;
 import cardgame.core.GameEngine;
-import cardgame.io.ConsoleIO;
 import cardgame.io.ParsedCommand;
 
 import java.util.List;
@@ -25,61 +24,48 @@ public class RewardDraftState implements GameState {
 
     @Override
     public void render(GameEngine engine) {
-        ConsoleIO io = engine.getIo();
-        List<Card> choices = engine.getRewardChoices();
-
-        io.println();
-        io.println("============================================================");
-        io.println("REWARD DRAFT (Floor " + (engine.getEncounterIndex() + 1) + " Cleared!)");
-        io.println("============================================================");
-        io.println("Player HP: " + engine.getPlayer().getHp() + "/" + engine.getPlayer().getMaxHp());
-        io.println("Choose ONE reward before ascending to the next floor:");
-        io.println("Draft a new card:");
-        for (int i = 0; i < choices.size(); i++) {
-            io.println("  " + (i + 1) + ". " + choices.get(i).formatSummary());
-        }
-        io.println("Or upgrade an existing card in your master deck:");
-        io.println("  upgrade <deck#> <damage|block|cost>  (+3 Damage, +3 Block, or -1 Cost)");
-        io.println("Commands: pick <1-3> | upgrade <deck#> <damage|block|cost> | skip | deck | save | load | help | quit");
+        engine.getRenderer().renderRewardDraft(
+                engine.getEncounterIndex(),
+                engine.getPlayer(),
+                engine.getRewardChoices()
+        );
     }
 
     @Override
     public void handleCommand(GameEngine engine, ParsedCommand command) {
-        ConsoleIO io = engine.getIo();
         switch (command.type()) {
             case PICK -> handlePick(engine, command.primaryIndex());
             case UPGRADE -> handleUpgrade(engine, command.primaryIndex(), command.secondaryArg());
             case SKIP -> {
-                io.println("Skipped reward.");
+                engine.getRenderer().renderMessage("Skipped reward.");
                 engine.advanceToNextEncounter();
             }
-            case EMPTY -> io.println("Choose a reward (pick <1-3>, upgrade <deck#> <damage|block|cost>, or skip).");
-            default -> io.println("Command '" + command.rawVerb()
+            case EMPTY -> engine.getRenderer().renderMessage(
+                    "Choose a reward (pick <1-3>, upgrade <deck#> <damage|block|cost>, or skip).");
+            default -> engine.getRenderer().renderMessage("Command '" + command.rawVerb()
                     + "' is not available during reward draft. Use pick <1-3>, upgrade <deck#> <damage|block|cost>, or skip.");
         }
     }
 
     private void handlePick(GameEngine engine, int choiceNum) {
-        ConsoleIO io = engine.getIo();
         List<Card> choices = engine.getRewardChoices();
 
         if (choiceNum < 1 || choiceNum > choices.size()) {
-            io.println("Choice must be between 1 and " + choices.size() + ".");
+            engine.getRenderer().renderMessage("Choice must be between 1 and " + choices.size() + ".");
             return;
         }
 
         Card drafted = choices.get(choiceNum - 1).copy();
         engine.getPlayer().getDeckManager().addCardToMasterDeck(drafted);
-        io.println("Added to deck: " + drafted.formatSummary());
+        engine.getRenderer().renderMessage("Added to deck: " + drafted.formatSummary());
         engine.advanceToNextEncounter();
     }
 
     private void handleUpgrade(GameEngine engine, int deckNumber, String upgradeType) {
-        ConsoleIO io = engine.getIo();
         List<Card> masterDeck = engine.getPlayer().getDeckManager().getMasterDeck();
 
         if (deckNumber < 1 || deckNumber > masterDeck.size()) {
-            io.println("Deck card number must be between 1 and " + masterDeck.size() + ".");
+            engine.getRenderer().renderMessage("Deck card number must be between 1 and " + masterDeck.size() + ".");
             return;
         }
 
@@ -92,12 +78,13 @@ public class RewardDraftState implements GameState {
         };
 
         if (upgraded == null) {
-            io.println("Unknown upgrade type '" + upgradeType + "'. Choose: damage, block, or cost.");
+            engine.getRenderer().renderMessage(
+                    "Unknown upgrade type '" + upgradeType + "'. Choose: damage, block, or cost.");
             return;
         }
 
         engine.getPlayer().getDeckManager().replaceCardInMasterDeck(deckNumber - 1, upgraded);
-        io.println("Upgraded card: " + target.getName() + " -> " + upgraded.formatSummary());
+        engine.getRenderer().renderMessage("Upgraded card: " + target.getName() + " -> " + upgraded.formatSummary());
         engine.advanceToNextEncounter();
     }
 }
