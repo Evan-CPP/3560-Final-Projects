@@ -1,34 +1,42 @@
 package wordduel.stats.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import wordduel.events.MatchFinishedEvent;
 import wordduel.events.WordAcceptedEvent;
 import wordduel.stats.api.PlayerStatsSummary;
 import wordduel.stats.model.HallOfFameWord;
 import wordduel.stats.model.PlayerRecord;
+import wordduel.stats.repository.InMemoryStatsRepository;
+import wordduel.stats.repository.StatsRepository;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Processes incoming game events and serves leaderboard, player stats, and Hall of Fame queries.
+ * Aggregates game events and computes leaderboards, player profiles, and Hall of Fame rankings.
+ * Storage is delegated to StatsRepository for clean separation of concerns.
  */
 @Service
 public class StatsTracker {
 
-    private final Map<String, PlayerRecord> players = new ConcurrentHashMap<>();
-    private final List<HallOfFameWord> hallOfFame = new CopyOnWriteArrayList<>();
+    private final StatsRepository repository;
+
+    @Autowired
+    public StatsTracker(StatsRepository repository) {
+        this.repository = repository;
+    }
+
+    public StatsTracker() {
+        this(new InMemoryStatsRepository());
+    }
 
     public void recordWordAccepted(WordAcceptedEvent event) {
-        PlayerRecord record = getOrCreatePlayer(event.getPlayerName());
+        PlayerRecord record = repository.getOrCreatePlayer(event.getPlayerName());
         record.recordWord(event.getWord(), event.getDamageDealt());
 
-        hallOfFame.add(new HallOfFameWord(
+        repository.addHallOfFameWord(new HallOfFameWord(
                 event.getWord(),
                 event.getPlayerName(),
                 event.getDamageDealt(),
@@ -40,12 +48,12 @@ public class StatsTracker {
     }
 
     public void recordMatchFinished(MatchFinishedEvent event) {
-        getOrCreatePlayer(event.getWinnerName()).recordWin();
-        getOrCreatePlayer(event.getLoserName()).recordLoss();
+        repository.getOrCreatePlayer(event.getWinnerName()).recordWin();
+        repository.getOrCreatePlayer(event.getLoserName()).recordLoss();
     }
 
     public List<PlayerStatsSummary> getLeaderboard() {
-        return players.values().stream()
+        return repository.findAllPlayers().stream()
                 .map(this::toSummary)
                 .sorted(Comparator
                         .comparingInt(PlayerStatsSummary::getWins).reversed()
@@ -59,31 +67,20 @@ public class StatsTracker {
         if (playerName == null || playerName.isBlank()) {
             throw new IllegalArgumentException("Player name is required");
         }
-        PlayerRecord record = players.get(normalizeKey(playerName));
-        if (record == null) {
-            throw new NoSuchElementException("No stats recorded yet for player: " + playerName);
-        }
+        PlayerRecord record = repository.findPlayer(playerName)
+                .orElseThrow(() -> new NoSuchElementException("No stats recorded yet for player: " + playerName));
         return toSummary(record);
     }
 
     public List<HallOfFameWord> getHallOfFame(int limit) {
         int safeLimit = Math.max(1, limit);
-        return hallOfFame.stream()
+        return repository.findAllHallOfFameWords().stream()
                 .sorted(Comparator
                         .comparingInt(HallOfFameWord::damageDealt).reversed()
                         .thenComparing(Comparator.comparingInt(HallOfFameWord::wordLength).reversed())
                         .thenComparing(HallOfFameWord::word))
                 .limit(safeLimit)
                 .toList();
-    }
-
-    private PlayerRecord getOrCreatePlayer(String playerName) {
-        String key = normalizeKey(playerName);
-        return players.computeIfAbsent(key, ignored -> new PlayerRecord(playerName.trim()));
-    }
-
-    private String normalizeKey(String playerName) {
-        return playerName.trim().toLowerCase(Locale.ROOT);
     }
 
     private PlayerStatsSummary toSummary(PlayerRecord record) {
